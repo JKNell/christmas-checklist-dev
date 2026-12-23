@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+  function member(f) { return verified() && exists(/databases/$(database)/documents/families/$(f)/members/$(request.auth.uid)); }
+  function owner(f) { return member(f) && get(/databases/$(database)/documents/families/$(f)).data.ownerUid == request.auth.uid; }
+  match /families/{f} {
+   allow get: if member(f);
+   allow create: if verified() && request.resource.data.keys().hasOnly(['name','ownerUid']) && request.resource.data.ownerUid == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 && getAfter(/databases/$(database)/documents/families/$(f)/members/$(request.auth.uid)).data.role == 'owner';
+   allow update: if owner(f) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
+   match /members/{uid} {
+    allow read: if member(f);
+    allow create: if verified() && request.resource.data.keys().hasOnly(['role']) && ((uid == request.auth.uid && !exists(/databases/$(database)/documents/families/$(f)) && getAfter(/databases/$(database)/documents/families/$(f)).data.ownerUid == uid && request.resource.data.role == 'owner') || (owner(f) && request.resource.data.role == 'member'));
+    allow delete: if owner(f) && uid != request.auth.uid;
+   }
+   match /gifts/{gift} {
+    allow read, create, update: if member(f);
+   }
+  }
+ }
+}
