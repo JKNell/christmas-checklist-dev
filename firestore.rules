@@ -21,8 +21,8 @@ service cloud.firestore {
    allow update: if owner(f) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
    match /members/{uid} {
     allow read: if member(f);
-    allow create: if verified() && request.resource.data.keys().hasOnly(['role']) && ((uid == request.auth.uid && !exists(/databases/$(database)/documents/families/$(f)) && getAfter(/databases/$(database)/documents/families/$(f)).data.ownerUid == uid && request.resource.data.role == 'owner') || (uid == request.auth.uid && request.resource.data.role == 'member' && exists(/databases/$(database)/documents/families/$(f)/invites/$(request.auth.token.email)) && !existsAfter(/databases/$(database)/documents/families/$(f)/invites/$(request.auth.token.email))));
-    allow delete: if owner(f) && uid != request.auth.uid;
+    allow create: if verified() && request.resource.data.keys().hasOnly(['role','email']) && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email) && ((uid == request.auth.uid && !exists(/databases/$(database)/documents/families/$(f)) && getAfter(/databases/$(database)/documents/families/$(f)).data.ownerUid == uid && request.resource.data.role == 'owner') || (uid == request.auth.uid && request.resource.data.role == 'member' && exists(/databases/$(database)/documents/families/$(f)/invites/$(request.auth.token.email)) && !existsAfter(/databases/$(database)/documents/families/$(f)/invites/$(request.auth.token.email))));
+    allow delete: if verified() && ((owner(f) && uid != request.auth.uid) || (uid == request.auth.uid && resource.data.role == 'member'));
    }
    match /gifts/{gift} {
     allow read, create, update: if member(f);
